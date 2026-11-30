@@ -377,7 +377,24 @@ void st01_drawGroup(StageNature *this) {
     groupInvalidate(&this->group);
 }
 
-INCLUDE_ASM("st01/nonmatchings/st01", func_800D5534);
+struct St01Debris *St01Debris_initAt(struct St01Debris *this, Fight *stage, VECTOR pos);
+
+/* Spawns St01Debris at any fighter below y -0x8FB on every 8th frame. */
+void func_800D5534(StageNature *this) {
+    s32 i;
+
+    for (i = 0; i < 2; i++) {
+        if (this->fighterPositions[i].vy < -0x8FB && (this->frames & 7) == 0) {
+            VECTOR pos;
+            /* The match depends on assigning into a local VECTOR inside NEW_ENTITY so GCC reserves the stack copy. */
+            Entity *debris = NEW_ENTITY(0x4C, St01Debris_initAt, &this->base, (pos = this->fighterPositions[i]));
+
+            if (debris != NULL) {
+                Fight_addStageEntity(&this->base, debris);
+            }
+        }
+    }
+}
 
 /* Ends the fall event: clears its state and timer and stops its sound, if any. */
 void st01_stopFallEvent(StageNature *this) {
@@ -515,7 +532,44 @@ void st01_readAnimatedCluts(StageNature *this) {
     StoreImage(&this->clutRectB, (u_long *)this->clutsB);
 }
 
-INCLUDE_ASM("st01/nonmatchings/st01", func_800D5A50);
+/* Animates pulsing CLUT entries in clutsA and clutsB along the sine of frames << 6 and uploads them to VRAM. */
+void func_800D5A50(StageNature *this) {
+    u8 level = (COS_SIN_TABLE[(this->frames << 6) & 0xFFF].sin >> 9) + 0x10;
+    u32 quarter = level >> 2;
+    u32 half = level >> 1;
+    u32 c0 = level | (quarter << 5) | (half << 10);
+    u32 c1 = quarter | (level << 5) | (half << 10);
+
+    this->clutsA[1][0] = c0;
+    this->clutsA[0][13] = c0;
+    this->clutsA[1][1] = c1;
+    LoadImage(&this->clutRectA, (u_long *)this->clutsA);
+
+    level = (COS_SIN_TABLE[(this->frames << 6) & 0xFFF].sin >> 9) + 0x17;
+    this->clutsB[3][15] = c0;
+    this->clutsB[3][1] = c0;
+    this->clutsB[2][7] = c0;
+    this->clutsB[1][3] = c0;
+    this->clutsB[0][15] = c0;
+    this->clutsB[0][7] = c0;
+    {
+        u8 half2 = level >> 1;
+        u8 q = half2 >> 2;
+        u32 q2;
+        u32 blue;
+        u32 d2;
+
+        this->clutsB[0][9] = level | (level << 5) | (half2 << 10);
+        this->clutsB[0][8] = level | (half2 << 5) | (q << 10);
+        q2 = level >> 2;
+        blue = level << 10;
+        d2 = q2 | (level << 5) | blue;
+        this->clutsB[1][15] = d2;
+        this->clutsB[3][12] = d2;
+        this->clutsB[4][13] = d2;
+    }
+    LoadImage(&this->clutRectB, (u_long *)this->clutsB);
+}
 
 /* Constructs a StageHit with its damage. */
 StageHit *StageHit_init(StageHit *this, s32 damage) {
@@ -1065,7 +1119,7 @@ St01Debris *St01Debris_init(St01Debris *this, Fight *stage) {
  * stack): that is why the game reloads them from the stack after each Fight_random call, and a draft written so is
  * 5 differences off. The game adds the random to x - 0xFF, with the addiu on x; the draft puts it on the random
  * (no order of the sum, nor the random kept in a local, changed it). */
-St01Debris *St01Debris_initAt(St01Debris *this, Fight *stage, Vec3 pos) {
+St01Debris *St01Debris_initAt(St01Debris *this, Fight *stage, VECTOR pos) {
     entityInit(&this->entity, 0);
     this->entity.vtable = &ST01_DEBRIS_VTABLE;
     this->stage = stage;

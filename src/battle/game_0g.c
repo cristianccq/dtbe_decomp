@@ -1012,7 +1012,40 @@ void Trail_record(Trail *this) {
     this->validCount++;
 }
 
-INCLUDE_ASM("game/nonmatchings/game_0g", Trail_fadeColors);
+/* Fades each active sample strip's RGB values linearly toward black from the head out to maxSamples. */
+void Trail_fadeColors(Trail *this) {
+    s32 maxSamples = this->length - 1;
+    s32 valid = this->validCount - 1;
+    s32 head = this->head;
+    s32 count = this->pointCount;
+    CVECTOR base;
+    CVECTOR faded;
+    s32 i;
+
+    if (valid < maxSamples) {
+        maxSamples = valid;
+    }
+    faded.cd = 0;
+    for (i = 0; i < count; i++) {
+        TrailSample *samples;
+        s32 j;
+
+        base = ((TrailPoint *)(i * sizeof(TrailPoint) + (u32)this->points))->color;
+        j = 1;
+        samples = this->samples[i];
+        while (j <= maxSamples) {
+            s32 scale = maxSamples - j;
+            TrailSample *sample;
+
+            faded.r = (base.r * scale) / maxSamples;
+            faded.g = (base.g * scale) / maxSamples;
+            faded.b = (base.b * scale) / maxSamples;
+            sample = (TrailSample *)(((head - j) & 0x1F) * sizeof(TrailSample) + (u32)samples);
+            *(u32 *)&sample->color = *(u32 *)&faded;
+            j++;
+        }
+    }
+}
 
 /* Copies up to 4 entries of the table, all but their word at 0x10, and keeps their count. The match depends on
  * the entries indexed and the table walked with a post-increment taken first (its pointer moves at the loop's top),

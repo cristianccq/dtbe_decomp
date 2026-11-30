@@ -775,7 +775,30 @@ void St02Terminal_print(St02Terminal *this, u8 *text) {
     }
 }
 
-INCLUDE_ASM("st02/nonmatchings/st02", St02Terminal_printAt);
+/* Writes NUL-terminated text directly into the terminal grid starting at (column, row), unless closed. */
+void St02Terminal_printAt(St02Terminal *this, u8 *text, s32 column, s32 row) {
+    if (this->closed == 0) {
+        u8 *p = text;
+        s32 topRow = this->topRow;
+        s32 col = column;
+
+        while (1) {
+            s32 gridRow = (topRow + row) % 12;
+
+            this->grid[gridRow][col++] = *p++;
+            if (col >= 16) {
+                col = 0;
+                row++;
+            }
+            if (*p == 0) {
+                break;
+            }
+            if (row >= 12) {
+                break;
+            }
+        }
+    }
+}
 
 INCLUDE_ASM("st02/nonmatchings/st02", St02Terminal_draw);
 

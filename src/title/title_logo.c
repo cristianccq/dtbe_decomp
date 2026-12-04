@@ -434,7 +434,17 @@ void TitleLogoTask_readClut(TitleLogoTask *this) {
     StoreImage(&this->clutRect, (u_long *)this->clut);
 }
 
-INCLUDE_ASM("title/nonmatchings/title_logo", func_8007236C);
+/* Animates CLUT entries 0 (green) and 15 (red) across a 64-frame sine wave and uploads the palette to VRAM. */
+void func_8007236C(TitleLogoTask *this) {
+    s32 level = COS_SIN_TABLE[(this->clutPhase << 6) & 0xFFF].sin >> 9;
+    u32 c0 = (u8)(level + 0x10);
+    u32 c15 = (u8)(0xF - level);
+
+    this->clut[0] = (c0 >> 2) | (c0 << 5) | ((c0 >> 2) << 10);
+    this->clut[15] = c15 | ((c15 >> 2) << 5) | ((c15 >> 2) << 10);
+    LoadImage(&this->clutRect, (u_long *)this->clut);
+    this->clutPhase++;
+}
 
 /* The title screen's frame (US): the Japanese copy's, but the copyright lines and the second picture are three
  * sprites, the middle one moved by the logo's shake while it settles. The step call is the Japanese copy's. */

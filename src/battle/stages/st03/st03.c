@@ -16,6 +16,7 @@
 #include "engine/sound/sound_control.h"
 #include "engine/system/memory.h"
 #include "engine/task/entity.h"
+#include "gte.h"
 
 /* Arena 3's stage, "Shrine" in STAGE_NAMES (StageShrine_init, virtual table STAGE_SHRINE_VTABLE): a Fight whose
  * scenery has lifts, falling blocks, bolt sources and an animated palette. */
@@ -1283,12 +1284,21 @@ INCLUDE_ASM("st03/nonmatchings/st03", func_800D7534);
 
 INCLUDE_ASM("st03/nonmatchings/st03", func_800D7764);
 
-/* Not matched yet. Loads the scratchpad's view matrix (SCRATCH_VIEW_MATRIX) into the GTE (gte_setMatrix) and draws
- * the four St03JitterLines of the entity from 0x18, 0x14C apart. A draft is 11 differences off, all in the
- * registers of the eight loads: the game has the matrix address in $a3 and the temporaries in $a2, $a1, $v1 and
- * $v0, GCC puts it in $v0. It matches with the address in a register variable pinned to $a3, which the project
- * does not allow (tools/hacks.py); the temporaries' declaration order does not give it. */
-INCLUDE_ASM("st03/nonmatchings/st03", func_800D7AC4);
+/* Loads the scratchpad's view matrix (SCRATCH_VIEW_MATRIX) into the GTE and draws the four St03JitterLines of the
+ * entity from 0x18, 0x14C apart. The game loads the matrix through $a2, $a1, $v1 and $v0: the $a1 temporary is a
+ * copy of camera (gte_loadRotTransThrough). */
+void func_800D7AC4(Entity *this, Camera *camera) {
+    St03JitterLine *line;
+    s32 i;
+    Camera *tmp = camera;
+
+    gte_loadRotTransThrough(SCRATCH_VIEW_MATRIX, tmp);
+    line = (St03JitterLine *)((u8 *)this + 0x18);
+    for (i = 3; i >= 0; i--) {
+        St03JitterLine_draw(line, camera);
+        line++;
+    }
+}
 
 INCLUDE_ASM("st03/nonmatchings/st03", func_800D7B58);
 

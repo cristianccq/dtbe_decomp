@@ -55,6 +55,15 @@
     "ctc2 $6, $4; ctc2 $4, $5; ctc2 $3, $6; ctc2 $2, $7"                    \
     : : "r"(m) : "$2", "$3", "$4", "$6")
 
+/* gte_loadRotTrans with $6, tmp, $3 and $2 as the temporaries (func_800D7AC4 in st03). tmp is a variable the
+ * caller gives the value of an argument, so that GCC puts it in that argument's register ($5 there). */
+#define gte_loadRotTransThrough(m, tmp) __asm__ volatile(                   \
+    "lw $6, 0(%1); lw %0, 4(%1); lw $3, 8(%1); lw $2, 12(%1);"              \
+    "ctc2 $6, $0; ctc2 %0, $1; ctc2 $3, $2; ctc2 $2, $3;"                   \
+    "lw $6, 16(%1); lw %0, 20(%1); lw $3, 24(%1); lw $2, 28(%1);"           \
+    "ctc2 $6, $4; ctc2 %0, $5; ctc2 $3, $6; ctc2 $2, $7"                    \
+    : "+r"(tmp) : "r"(m) : "$2", "$3", "$6")
+
 /* Loads x, y and z into the GTE's IR1-IR3 (vecNormalize). */
 #define gte_loadIR(x, y, z) \
     __asm__ volatile("mtc2 %0, $9; mtc2 %1, $10; mtc2 %2, $11" : : "r"(x), "r"(y), "r"(z))

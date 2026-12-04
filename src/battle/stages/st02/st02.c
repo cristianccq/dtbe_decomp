@@ -101,12 +101,36 @@ INCLUDE_ASM("st02/nonmatchings/st02", StageTurn_createNodeEntity);
 
 INCLUDE_ASM("st02/nonmatchings/st02", StageTurn_tickScenery);
 
-/* Not matched yet. Fight_tick, then the arena turned by its angle (matrixInitRotationZ, st02_turnPoints) and, unless
- * unkD38 is 4, each fighter raised to at least twice the halfword at 0x2 of its Fighter_getParams table minus 0x900
- * (Fighter_getPosition, Fighter_setPosition when y is lower). A draft written so is 11 differences off: the game
- * keeps 0x900 in a register ($s4) set before the loop, where GCC subtracts it as an addiu. A constant in a local
- * (before the loop or in it) and the expression twice with one Fighter_getParams call did not change that. */
-INCLUDE_ASM("st02/nonmatchings/st02", StageTurn_tick);
+/* Fight_tick, then the arena turned by its angle (matrixInitRotationZ, st02_turnPoints) and, unless unkD38 is 4,
+ * each fighter raised to at least twice its Fighter_getParams height minus 0x900 (Fighter_getPosition,
+ * Fighter_setPosition when y is lower). The match depends on 0x900 held in a 16-bit bitfield local before the loop:
+ * the game loads it into $s4 there and subtracts it with subu instead of folding it into addiu. */
+void StageTurn_tick(StageTurn *this) {
+    MATRIX rotation;
+    VECTOR position;
+    s32 side;
+
+    Fight_tick(&this->base);
+    matrixInitRotationZ(&rotation, this->angle);
+    st02_turnPoints(&rotation);
+    if (this->unkD38 != 4) {
+        struct {
+            u32 y : 16;
+        } offset = { 0x900 };
+
+        for (side = 0; side < 2; side++) {
+            Fighter *fighter = Fight_getFighter(&this->base, side);
+            s32 minY;
+
+            Fighter_getPosition(fighter, (Vec3 *)&position);
+            minY = (Fighter_getParams(fighter)->height * 2) - offset.y;
+            if (position.vy < minY) {
+                position.vy = minY;
+                Fighter_setPosition(fighter, (Vec3 *)&position);
+            }
+        }
+    }
+}
 
 /* The stage's override of Fight_isFallen: whether a
  * character's position (Fight_catchFalls passes it) has a y greater than 0x1200. */

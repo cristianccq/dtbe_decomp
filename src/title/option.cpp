@@ -559,7 +559,31 @@ s32 OptionButtonItem::input(s32 arg, s32 held, u32 buttons) {
     return this->editing;
 }
 
-INCLUDE_ASM("title/nonmatchings/option", OptionButtonItem_draw);
+/* OptionItem's, then the two button icons 144 and 192 pixels right of the row (dim when not current) and the
+ * label image 128 pixels right of it at getBrightness. The match depends on computing the 128-offset x before
+ * y and reusing shade for the brightness. */
+void OptionButtonItem::draw(s32 ot, s32 isCurrent, s32 active) {
+    s32 index;
+    s32 x;
+    s32 y;
+    s32 labelX;
+    s32 shade;
+    SPRT *sprt;
+
+    OptionItem::draw(ot, isCurrent, active);
+    index = this->index;
+    x = getOptionRowX(index);
+    labelX = x + 0x80;
+    y = getOptionRowY(index);
+    shade = isCurrent ? 0x80 : 0x70;
+    sprt = (SPRT *)optionDrawImageCell((u_long *)ot, x + 0x90, y, &OPTION_BUTTON_MENU_IMAGES[2], this->slots[0]);
+    setRGB0(sprt, shade, shade, shade);
+    sprt = (SPRT *)optionDrawImageCell((u_long *)ot, x + 0xC0, y, &OPTION_BUTTON_MENU_IMAGES[2], this->slots[1]);
+    setRGB0(sprt, shade, shade, shade);
+    shade = getBrightness(isCurrent);
+    sprt = (SPRT *)optionDrawImage((u_long *)ot, labelX, y, &OPTION_BUTTON_MENU_IMAGES[1]);
+    setRGB0(sprt, shade, shade, shade);
+}
 
 /* The button settings submenu: a group stepped by OPTION_MENU_BUTTONS, wrapping, open, of the six button rows, the
  * vibration (two values) and the reset. */

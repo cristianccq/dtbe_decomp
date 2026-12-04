@@ -65,7 +65,9 @@ typedef struct StageNature {
     /* 0xF18 */ RECT clutRect;  /* 16 by 1 pixels at (0x310, 0xFE): a CLUT */
     /* 0xF20 */ u16 clut[16];    /* that CLUT read back from VRAM (st01_readClut) */
     /* 0xF40 */ u16 clutCopy[16]; /* and a second copy */
-    /* 0xF60 */ u8 unkF60[0xF7C - 0xF60];
+    /* 0xF60 */ u16 unkF60;
+    /* 0xF62 */ u8 unkF62[0xF70 - 0xF62];
+    /* 0xF70 */ Vec3 unkF70; /* D_800D3A30 at first (func_800D4BFC) */
     /* 0xF7C */ s16 fallingCount; /* the St01FallingObjects alive */
     /* 0xF7E */ s16 fallState;    /* st01_tickFallEvent's state */
     /* 0xF80 */ s32 fallTimer;    /* and its frames */
@@ -282,11 +284,21 @@ void func_800D4B14(StageNature *this) {
     }
 }
 
-/* Not matched yet. It copies D_800D3A30 (3 words) into a Vec3 on the stack and the Vec3 into the stage at 0xF70
- * with a loop of three word moves, then clears the halfword at 0xF60. A struct copy through a local gives the same
- * thing unrolled, without the stack copy: the block move that GCC 2.95.2 does not emit as the game's does (as in
- * engine/gfx/camera.c). */
-INCLUDE_ASM("st01/nonmatchings/st01", func_800D4BFC);
+extern Vec3 D_800D3A30;
+
+/* Sets unkF70 to D_800D3A30 and clears unkF60. The game copies the constant into a Vec3 on the stack (a struct
+ * copy) and that into the stage with a loop of three word moves. */
+void func_800D4BFC(StageNature *this) {
+    Vec3 tmp = D_800D3A30;
+    s32 *d = (s32 *)&this->unkF70;
+    s32 *s = (s32 *)&tmp;
+    s32 i;
+
+    for (i = 2; i >= 0; i--) {
+        *d++ = *s++;
+    }
+    this->unkF60 = 0;
+}
 
 INCLUDE_ASM("st01/nonmatchings/st01", func_800D4C54);
 

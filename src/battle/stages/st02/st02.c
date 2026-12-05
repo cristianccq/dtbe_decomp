@@ -185,7 +185,33 @@ void st02_closeTerminal(StageTurn *this) {
     }
 }
 
-INCLUDE_ASM("st02/nonmatchings/st02", func_800D4DE4);
+/* Clamps *value to [-limit, limit] through its address, matching st02_placeFighters's companion. */
+static inline void st02_clampAxis(long *value, s32 limit) {
+    *value = (*value < -limit) ? -limit : ((*value > limit) ? limit : *value);
+}
+
+/* Records each fighter's current func_8007A650 point in the stage's unrotated frame (fighterPoints, z cleared),
+ * clamped to 0x8C0 minus the fighter's Fighter_getParams height along x and y. The match depends on clamping
+ * each axis through its address (st02_clampAxis). */
+void func_800D4DE4(StageTurn *this) {
+    MATRIX rotation;
+    VECTOR position;
+    s32 side;
+
+    matrixInitRotationZ(&rotation, this->angle);
+    matrixInvertRigid(&rotation, &rotation);
+    for (side = 0; side < 2; side++) {
+        Fighter *fighter = Fight_getFighter(&this->base, side);
+        s32 limit = 0x8C0 - Fighter_getParams(fighter)->height;
+        VECTOR *point = &this->fighterPoints[side];
+
+        func_8007A650(fighter, (Vec3 *)&position);
+        matrixTransformVec(&rotation, point, &position);
+        st02_clampAxis(&point->vx, limit);
+        st02_clampAxis(&point->vy, limit);
+        point->vz = 0;
+    }
+}
 
 /* Puts each fighter at its point turned by the arena's angle, raised by the halfword at 0x2 of
  * its Fighter_getParams table, and clears its 0x3A4 and 0x3B0. */

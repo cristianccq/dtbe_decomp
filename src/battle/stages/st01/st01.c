@@ -77,11 +77,8 @@ typedef struct StageNature {
     /* 0xF8A */ s16 unkF8A;
     /* 0xF8C */ u8 unkF8C[0xF94 - 0xF8C];
     /* 0xF94 */ VECTOR fighterPositions[2]; /* by side, saved after each tick (StageNature_tick) */
-    /* 0xFB4 */ Vec3 unkFB4; /* and saved by st01_saveFighterPositions */
-    /* 0xFC0 */ u8 unkFC0[0xFC4 - 0xFC0];
-    /* 0xFC4 */ Vec3 unkFC4;
-    /* 0xFD0 */ u8 unkFD0[0xFD4 - 0xFD0];
-    /* 0xFD4 */ s16 continueShown; /* Fight_isContinueShown, each frame (StageNature_tickScenery) */
+    /* 0xFB4 */ VECTOR prevPositions[2]; /* by side, saved by st01_saveFighterPositions */
+    /* 0xFD4 */ s16 continueShown;     /* Fight_isContinueShown, each frame (StageNature_tickScenery) */
 } StageNature;
 
 /* this stage's functions that run each frame (StageNature_tickScenery) */
@@ -324,11 +321,51 @@ void st01_cycleClut(StageNature *this) {
 
 /* Saves the positions of the characters of sides 0 and 1 at 0xFB4 and 0xFC4. */
 void st01_saveFighterPositions(StageNature *this) {
-    Fighter_getPosition(Fight_getFighter(&this->base, 0), &this->unkFB4);
-    Fighter_getPosition(Fight_getFighter(&this->base, 1), &this->unkFC4);
+    Fighter_getPosition(Fight_getFighter(&this->base, 0), (Vec3 *)&this->prevPositions[0]);
+    Fighter_getPosition(Fight_getFighter(&this->base, 1), (Vec3 *)&this->prevPositions[1]);
 }
 
-INCLUDE_ASM("st01/nonmatchings/st01", func_800D4ECC);
+struct Unk800D84B8;
+struct Unk800D84B8 *func_800D84B8(struct Unk800D84B8 *this, Fight *stage, VECTOR position, s32 side);
+
+/* Copies a Vec3's three components, reading all three before writing any. */
+static inline void st01_copyVec3(Vec3 *dst, Vec3 *src) {
+    s32 x = src->vx;
+    s32 y = src->vy;
+    s32 z = src->vz;
+
+    dst->vx = x;
+    dst->vy = y;
+    dst->vz = z;
+}
+
+/* Each tick, for each side whose fighter is near y 0 (-0x7F..0x7F) and moved since prevPositions, spawns an
+ * Unk800D84B8 splash when moving vertically or every 4th frame, then saves fighterPositions[side] into prevPositions. */
+void func_800D4ECC(StageNature *this) {
+    s32 side;
+
+    for (side = 0; side < 2; side++) {
+        if (this->fighterPositions[side].vy >= -0x7F && this->fighterPositions[side].vy < 0x80) {
+            if (this->fighterPositions[side].vx != this->prevPositions[side].vx ||
+                this->fighterPositions[side].vy != this->prevPositions[side].vy) {
+                if ((this->frames & 3) == 0 ||
+                    this->fighterPositions[side].vy != this->prevPositions[side].vy) {
+                    VECTOR pos;
+                    /* Assigning into a local VECTOR inside NEW_ENTITY reserves the stack copy of position. */
+                    Entity *entity = NEW_ENTITY(0x54, func_800D84B8, &this->base, (pos = this->fighterPositions[side]), side);
+
+                    if (entity != NULL) {
+                        Fight_addStageEntity(&this->base, entity);
+                    }
+                }
+            } else {
+                continue;
+            }
+        }
+        /* The match depends on st01_copyVec3 taking &fighterPositions[side], which bases $s0 at fighterPositions. */
+        st01_copyVec3((Vec3 *)&this->prevPositions[side], (Vec3 *)&this->fighterPositions[side]);
+    }
+}
 
 /* The node of the stage's scene whose mesh st01_moveGroupNode moves into the stage's group: the only code
  * difference of this function between the releases (the scene data behind it was not checked). */

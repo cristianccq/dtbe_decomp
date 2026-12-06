@@ -231,7 +231,53 @@ void st01_clearState(StageNature *this) {
     this->unkE26 = 0;
 }
 
-INCLUDE_ASM("st01/nonmatchings/st01", func_800D4950);
+/* Eases *v an eighth of the way toward target. */
+static inline void st01_ease(s16 *v, s32 target) {
+    *v += (target - *v) >> 3;
+}
+
+/* Signed 16-bit absolute value. */
+static inline s16 st01_abs16(s16 x) {
+    return x < 0 ? -x : x;
+}
+
+/* Steps the swaying offset state machine: waits 0x80 frames (state 0), picks random targets unkF84/unkF86 (1),
+ * eases unkF88/unkF8A toward them - 7 for 0x100 frames (2), then decays both to zero within 8 and resets (3). */
+void func_800D4950(StageNature *this) {
+    switch ((u16)this->unkE24) {
+    case 0:
+        this->unkE26++;
+        if ((u16)this->unkE26 < 0x80) {
+            break;
+        }
+        this->unkE24++;
+    case 1:
+        this->unkF84 = ((Fight_random(&this->base) & 0x3F) - 0x1F) << 1;
+        this->unkF86 = (Fight_random(&this->base) & 0x3F) - 0x1F;
+        this->unkE26 = 0;
+        this->unkE24++;
+    case 2:
+        this->unkE26++;
+        st01_ease(&this->unkF88, this->unkF84 - 7);
+        st01_ease(&this->unkF8A, this->unkF86 - 7);
+        if ((u16)this->unkE26 < 0x100) {
+            break;
+        }
+        this->unkE24++;
+    case 3:
+        this->unkF88 -= this->unkF88 >> 3;
+        this->unkF8A -= this->unkF8A >> 3;
+        if (st01_abs16(this->unkF88) < 9 && st01_abs16(this->unkF8A) < 9) {
+            this->unkF84 = 0;
+            this->unkF86 = 0;
+            this->unkF88 = 0;
+            this->unkF8A = 0;
+            this->unkE26 = 0;
+            this->unkE24 = 0;
+        }
+        break;
+    }
+}
 
 /* The entity class func_800D9744 constructs (virtual table D_800D3B44, 0x3C bytes), sixteen of which
  * func_800D4B14 spreads over the stage: each waits, rises on a sine path about baseY in its direction, and flies

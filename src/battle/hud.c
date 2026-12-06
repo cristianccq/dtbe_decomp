@@ -1467,9 +1467,71 @@ GlyphShard *GlyphShard_init(GlyphShard *this, Vec3 *position, VECTOR *corners, u
 
 INCLUDE_ASM("game/nonmatchings/hud", spawnGlyphShards);
 
-/* Not matched yet. A draft (corners copied through pointers, RANDOM and the velocity kept in pointers) is 18
- * instructions off, all of them order: where the `% 128` branch falls and where &this->velocity is computed. */
-INCLUDE_ASM("game/nonmatchings/hud", GlyphShard_init);
+extern EntityVtable GLYPH_SHARD_VTABLE;
+
+/* Sets a shard's velocity components (inlined so the % 128 result stays live past vx/vy stores). */
+static inline void hud_setShardVelocity(GlyphShard *this, s32 vx, s32 vy, s32 vz) {
+    this->velocity.vx = vx;
+    this->velocity.vy = vy;
+    this->velocity.vz = vz;
+}
+
+/* Constructs a glyph shard: copies its three corners and UVs, scales position to 1/256 pixels, picks a random
+ * rotated velocity and normalized spin axis, and randomizes spin and start delay. */
+GlyphShard *GlyphShard_init(GlyphShard *this, Vec3 *position, VECTOR *corners, u8 (*uv)[2]) {
+    MersenneTwister *random;
+    VECTOR *dst;
+    VECTOR *src;
+    VECTOR *velocity;
+    MATRIX m;
+    s32 i;
+
+    entityInit(&this->entity, 0);
+    this->entity.vtable = &GLYPH_SHARD_VTABLE;
+    random = &RANDOM;
+    dst = this->corners;
+    src = corners;
+    for (i = 2; i >= 0; i--) {
+        s32 x = src->vx;
+        s32 y = src->vy;
+        s32 z = src->vz;
+
+        dst->vx = x;
+        dst->vy = y;
+        dst->vz = z;
+        src++;
+        dst++;
+    }
+    this->uv[0][0] = uv[0][0];
+    this->uv[0][1] = uv[0][1];
+    this->uv[1][0] = uv[1][0];
+    this->uv[1][1] = uv[1][1];
+    this->uv[2][0] = uv[2][0];
+    this->uv[2][1] = uv[2][1];
+    this->position.vx = position->vx << 8;
+    this->position.vy = position->vy << 8;
+    this->position.vz = position->vz << 8;
+    hud_setShardVelocity(this, 0x800, 0, (s32)mersenneTwisterGenerate(random) % 128);
+    velocity = &this->velocity;
+    matrixInitRotationZ(&m, mersenneTwisterGenerate(random));
+    matrixTransformVec(&m, velocity, velocity);
+    {
+        s32 x = mersenneTwisterGenerate(random);
+        s32 y = mersenneTwisterGenerate(random);
+        s32 z = mersenneTwisterGenerate(random);
+
+        this->axis.vx = x;
+        this->axis.vy = y;
+        this->axis.vz = z;
+    }
+    vecNormalize(&this->axis, &this->axis);
+    this->angle = 0;
+    this->spin = mersenneTwisterGenerate(random) & 0x1FF;
+    this->scale = 0x1000;
+    this->bounces = 0;
+    this->delay = mersenneTwisterGenerate(random) & 3;
+    return this;
+}
 
 /* Waits its delay; then moves by its velocity under gravity (0x80) and bounces off the screen's sides (x at 0 or 320
  * pixels and past); before any bounce, the floor (y 200) bounces it up at half speed and reverses its spin; after

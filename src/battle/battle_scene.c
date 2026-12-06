@@ -589,16 +589,13 @@ void Fight_setBounds(Fight *this, s32 left, s32 right, s32 top, s32 bottom, s32 
     this->unk35C = size >> 1;
 }
 
-#if VERSION_JP
-INCLUDE_ASM("game/nonmatchings/battle_scene", Fight_startRound);
-#else
 /* Starts a round: clears the display, adds both sides' fighters to the fighters' group and the entities, puts them
  * at the arena's start positions and runs func_8007F730 on both sides; the camera's eye goes to (0, 0, -0x6400)
  * and its target to 0. Clears the frame count and sets the time left (3000 frames, or 1 with no time limit),
  * clears the bonus mode and bit 0 of unk318 and bit 2 of the flags, freezes the fighters, stops the clock, starts
- * the wipe at 0x20 and resets the camera focus and the pause menu, then clears FIGHT_FLAG_ROUND_OVER and
- * FIGHT_FLAG_SLOW. The match depends on the position passed through a pointer of its own block, the time left set
- * in an if/else and the two flags cleared one by one. (US only: JP's pause menu has no pausePage.) */
+ * the wipe at 0x20 and resets the camera focus and the pause menu (US also clears pausePage), then clears
+ * FIGHT_FLAG_ROUND_OVER and FIGHT_FLAG_SLOW. The match depends on the position passed through a pointer of its own
+ * block, the time left set in an if/else and the two flags cleared one by one. */
 void Fight_startRound(Fight *this) {
     Fighter *fighter0;
     Fighter *fighter1;
@@ -647,13 +644,14 @@ void Fight_startRound(Fight *this) {
     this->wipe = 0x20;
     this->cameraFocus = 0;
     this->pauseCursor = 0;
+#if !VERSION_JP
     this->pausePage = 0;
+#endif
     this->pauseSide = 0;
     this->pauseButtons = 0;
     this->flags &= ~FIGHT_FLAG_ROUND_OVER;
     this->flags &= ~FIGHT_FLAG_SLOW;
 }
-#endif
 
 /* Creates the computer player of a side without a pad, for its side object; the bonus stages make their own. */
 void *Fight_createController(void *this, s32 side, BattleSide *battleSide) {
